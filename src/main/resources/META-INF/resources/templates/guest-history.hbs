@@ -1,0 +1,14 @@
+<p><strong>{{guest.name}} {{guest.surname}}</strong>{{#if guest.telephone}}<br>{{guest.telephone}}{{/if}}</p>
+{{#if loading}}
+  <p>Loading reservations…</p>
+{{else if error}}
+  <p role="alert">Unable to load reservations.</p>
+{{else}}
+  <ul class="guest-list">
+    {{#each reservations}}
+      <li><span>{{date}}{{#unless active}} · Cancelled{{/unless}}</span><strong>Table {{table}}</strong></li>
+    {{else}}
+      <li>No reservations found.</li>
+    {{/each}}
+  </ul>
+{{/if}}

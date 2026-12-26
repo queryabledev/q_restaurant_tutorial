@@ -1,0 +1,29 @@
+{{#if loading}}
+  <p>Loading logs…</p>
+{{else if error}}
+  <p role="alert">Unable to load logs.</p>
+  <button data-page="{{index}}">Retry</button>
+{{else if entries}}
+  <div class="log-rows">
+    <table aria-label="Activity logs">
+      <thead><tr><th>Time</th><th>Table</th><th>Operation</th><th>Record ID</th></tr></thead>
+      <tbody>
+        {{#each entries}}
+          <tr>
+            <td><time datetime="{{creation_date}}">{{time}}</time></td>
+            <td>{{table_name}}</td>
+            <td>{{operation}}</td>
+            <td><code>{{table_key}}</code></td>
+          </tr>
+        {{/each}}
+      </tbody>
+    </table>
+  </div>
+  <footer class="heading">
+    <button id="logs-prev" aria-label="Previous page" data-page="{{previous}}" {{#if first}}disabled{{/if}}>←</button>
+    <span>Page {{current}} of {{pages}}</span>
+    <button id="logs-next" aria-label="Next page" data-page="{{next}}" {{#if last}}disabled{{/if}}>→</button>
+  </footer>
+{{else}}
+  <p>No logs yet.</p>
+{{/if}}

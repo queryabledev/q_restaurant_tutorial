@@ -1,0 +1,43 @@
+<div class="heading">
+  <h2 id="title" aria-live="polite">
+    Table reservations for
+    <span>{{weekday}} {{date}}</span>
+  </h2>
+  {{#if tables.length includeZero=true}}
+    <output id="count" aria-label="Reserved tables out of total">{{reservedCount}}/{{tables.length}}</output>
+  {{/if}}
+</div>
+{{#if loading}}
+  <p id="status" role="status">Loading…</p>
+{{else if error}}
+  <p id="status" role="alert">Unable to load tables. Reload the page to try again.</p>
+{{else if tables}}
+  <table id="tables" aria-labelledby="title">
+    <thead>
+      <tr><th scope="col">Table</th><th scope="col">Seats</th><th scope="col">Reserved</th></tr>
+    </thead>
+    <tbody>
+      {{#each tables}}
+        <tr>
+          <th scope="row">
+            <div class="plan" style="--width: {{width}}px">
+              {{#each pairs}}<i></i>{{/each}}
+              <span>{{name}}</span>
+            </div>
+          </th>
+          <td>{{seats_number}}</td>
+          <td>
+            {{#if reservation}}
+              <button class="reserved" data-table="{{uuid}}" aria-haspopup="dialog"
+                      aria-label="View reservation for table {{name}}" title="View reservation">R</button>
+            {{else}}
+              <span class="available" role="img" aria-label="No" title="Available"></span>
+            {{/if}}
+          </td>
+        </tr>
+      {{/each}}
+    </tbody>
+  </table>
+{{else}}
+  <p id="status" role="status">No tables found.</p>
+{{/if}}

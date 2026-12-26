@@ -1,0 +1,28 @@
+{{#if current}}
+  <label>Recent requests
+    <select aria-label="Recent requests">
+      {{#each entries}}
+        <option value="{{@index}}" {{#if selected}}selected{{/if}}>{{method}} {{path}} · {{status}} · {{duration}} ms</option>
+      {{/each}}
+    </select>
+  </label>
+  <pre>{{current.method}} {{current.url}}</pre>
+  <div class="tools">
+    <button data-action="url">Copy URL</button>
+    <button data-action="curl">Copy cURL</button>
+    <button data-action="clear">Clear history</button>
+  </div>
+  <output id="copy-status"></output>
+  <dl>
+    {{#each params}}<dt>{{key}}</dt><dd>{{value}}</dd>{{/each}}
+    <dt>HTTP status</dt><dd>{{current.status}} · {{current.duration}} ms</dd>
+    <dt>listSize</dt><dd>{{current.listSize}}</dd>
+    <dt>startRow</dt><dd>{{current.startRow}}</dd>
+    <dt>pageSize</dt><dd>{{current.pageSize}}</dd>
+  </dl>
+  {{#if current.body}}<h3>Request JSON</h3><pre>{{body}}</pre>{{/if}}
+  <h3>Response · first 50,000 characters</h3><pre>{{response}}</pre>
+  <small>Local history may contain guest details. Replaying a write can change data.</small>
+{{else}}
+  <p>No requests recorded yet.</p>
+{{/if}}

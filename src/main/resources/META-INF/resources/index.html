@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Q Restaurant · Queryable</title>
+  <link rel="stylesheet" href="./app.css">
+  <!-- Include Handlebars from a CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/handlebars@latest/dist/handlebars.js"></script>
+  <script type="module" src="./js/app.js"></script>
+</head>
+<body>
+  <header>
+    <div class="container">
+      <img src="./images/logo.svg" alt="Queryable" width="1366" height="295">
+      <button id="open-inspector" aria-label="Queryable Inspector" aria-haspopup="dialog" title="Queryable Inspector">Q</button>
+    </div>
+    <nav class="container" aria-label="Main">
+      <a href="#home">Home</a>
+      <a href="#reservations">Reservations</a>
+      <a href="#guests">Guests</a>
+      <a href="#statistics">Statistics</a>
+      <a href="#logs">Logs</a>
+    </nav>
+  </header>
+  <main id="app" class="container">
+    <div class="booking-column" data-page-view="home">
+      <section id="calendar" aria-label="Calendar"></section>
+      <section id="booking">
+        <h2>New reservation</h2>
+        <form id="booking-form">
+          <div id="availability"></div>
+          <input type="hidden" name="guest_uuid">
+          <div class="guest-actions">
+            <button type="button" id="find-guest" aria-haspopup="dialog">Find existing guest</button>
+            <button type="button" id="clear-guest" hidden>New guest</button>
+          </div>
+          <output id="selected-guest"></output>
+          <fieldset id="new-guest">
+          <div class="contact">
+            <label>First name<input name="name" autocomplete="given-name" required pattern=".*\S.*"></label>
+            <label>Last name<input name="surname" autocomplete="family-name" required pattern=".*\S.*"></label>
+          </div>
+          <label>Phone number<input type="tel" name="telephone" autocomplete="tel" pattern=".*[0-9].*"></label>
+          </fieldset>
+          <button type="submit" disabled>Reserve table</button>
+          <output id="booking-status" role="status"></output>
+        </form>
+      </section>
+    </div>
+    <section id="table-panel" data-page-view="home" aria-labelledby="title"></section>
+    <section id="guest-panel" data-page-view="guests" hidden aria-labelledby="guest-title">
+      <h2 id="guest-title">Guests</h2>
+      <form id="guest-search" class="guest-search" role="search" aria-label="Search guests" autocomplete="off">
+        <label>Global search<input name="term" type="search" placeholder="Name, surname or phone"></label>
+        <label>Phone availability<select name="presence">
+          <option value="">All guests</option><option value="nil">With phone</option><option value="notNil">Without phone</option>
+        </select></label>
+        <label>Surname<input type="search" name="surname" placeholder="Search by surname"></label>
+        <label>Phone number<input type="search" inputmode="tel" name="telephone" placeholder="Search by phone"></label>
+        <button type="reset">Clear</button>
+      </form>
+      <div id="guest-results"></div>
+    </section>
+    <section id="reports" data-page-view="reservations" hidden class="lab wide" aria-labelledby="report-title">
+      <h2 id="report-title">Reservations</h2>
+      <form class="tools" id="report-filters">
+        <label>From<input type="date" name="from"></label>
+        <label>To<input type="date" name="to"></label>
+        <label>Table<select name="table" id="report-tables"></select></label>
+        <label>Status<select name="status"><option value="">All</option><option value="true">Active</option><option value="false">Cancelled</option></select></label>
+        <label>Order<select name="order"><option value="desc">Newest first</option><option value="asc">Oldest first</option></select></label>
+        <button>Search</button>
+      </form>
+      <div id="report-results" aria-live="polite"></div>
+    </section>
+    <section id="statistics" data-page-view="statistics" hidden class="lab wide" aria-labelledby="stats-title">
+      <h2 id="stats-title">Statistics</h2>
+      <form class="tools" id="stats-filters">
+        <label>Group by<select name="group"><option value="tables">Table</option><option value="guests">Guest</option></select></label>
+        <label>Minimum active reservations<input name="minimum" type="number" min="0" value="0" required></label>
+        <button>Apply</button>
+      </form>
+      <div id="stats-results" aria-live="polite"></div>
+    </section>
+    <section id="logs" data-page-view="logs" class="wide" aria-labelledby="logs-title" hidden>
+      <h2 id="logs-title">Activity logs</h2>
+      <form id="log-filters" class="tools">
+        <fieldset><legend>Tables</legend>
+          <label><input type="checkbox" name="table_name" value="guests">Guests</label>
+          <label><input type="checkbox" name="table_name" value="reservations">Reservations</label>
+        </fieldset>
+        <fieldset><legend>Operations</legend>
+          <label><input type="checkbox" name="operation" value="INSERT">Insert</label>
+          <label><input type="checkbox" name="operation" value="UPDATE">Update</label>
+          <label><input type="checkbox" name="operation" value="DELETE">Delete</label>
+        </fieldset>
+      </form>
+      <div id="log-content" aria-live="polite"></div>
+    </section>
+  </main>
+  <dialog id="inspector" class="lab" aria-labelledby="inspector-title">
+    <div class="heading">
+      <h2 id="inspector-title">Queryable Inspector</h2>
+      <form method="dialog"><button aria-label="Close" autofocus>×</button></form>
+    </div>
+    <div id="inspector-content"></div>
+  </dialog>
+  <dialog id="reservation-details" aria-labelledby="details-title">
+    <div class="heading">
+      <h2 id="details-title">Reservation details</h2>
+      <form method="dialog"><button aria-label="Close" autofocus>×</button></form>
+    </div>
+    <div id="details-content" aria-live="polite"></div>
+  </dialog>
+  <dialog id="guest-history" aria-labelledby="history-title">
+    <div class="heading">
+      <h2 id="history-title">Guest reservations</h2>
+      <form method="dialog"><button aria-label="Close" autofocus>×</button></form>
+    </div>
+    <div id="history-content" aria-live="polite"></div>
+  </dialog>
+  <dialog id="guest-picker" aria-labelledby="picker-title">
+    <div class="heading">
+      <h2 id="picker-title">Select a guest</h2>
+      <form method="dialog"><button aria-label="Close">×</button></form>
+    </div>
+    <form class="guest-search" role="search" aria-label="Find existing guest" autocomplete="off">
+      <label>Surname<input type="search" name="surname" placeholder="Search by surname" autofocus></label>
+      <label>Phone number<input type="search" inputmode="tel" name="telephone" placeholder="Search by phone"></label>
+      <button type="reset">Clear</button>
+    </form>
+    <div id="picker-results" aria-live="polite"></div>
+  </dialog>
+</body>
+</html>

@@ -1,0 +1,34 @@
+{{#if error}}
+  <p role="alert">{{error}}</p>
+{{else if loading}}
+  <p>Loading…</p>
+{{else if items}}
+  <div class="log-rows">
+    <table>
+      <thead><tr>
+        {{#if bookings}}<th>Date</th><th>Table</th><th>Guest</th><th>Status</th>
+        {{else}}{{#if guestStats}}<th>Guest</th>{{else}}<th>Table</th><th>Seats</th>{{/if}}<th>Active reservations</th>{{/if}}
+      </tr></thead>
+      <tbody>
+        {{#each items}}
+          <tr>
+            {{#if ../bookings}}
+              <td>{{date}}</td><td>{{table_name}}</td><td>{{surname}} {{name}}</td>
+              <td>{{#if active}}<button data-id="{{uuid}}">Active · View</button>{{else}}Cancelled{{/if}}</td>
+            {{else}}
+              {{#if ../guestStats}}<td>{{surname}} {{name}}</td>{{else}}<td>{{name}}</td><td>{{seats_number}}</td>{{/if}}
+              <td>{{reservations_count}}</td>
+            {{/if}}
+          </tr>
+        {{/each}}
+      </tbody>
+    </table>
+  </div>
+  <footer>
+    <button data-step="-1" aria-label="Previous page" {{#if first}}disabled{{/if}}>←</button>
+    <span>{{total}} results · Page {{current}} of {{pages}}</span>
+    <button data-step="1" aria-label="Next page" {{#if last}}disabled{{/if}}>→</button>
+  </footer>
+{{else}}
+  <p>No matching records.</p>
+{{/if}}

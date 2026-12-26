@@ -1,0 +1,17 @@
+<label>Date<input type="date" name="date" value="{{day}}" readonly></label>
+<label>Table
+  <select name="restauranttable_uuid" required {{#unless available}}disabled{{/unless}}>
+    {{#if loading}}
+      <option>Loading…</option>
+    {{else if error}}
+      <option>Unavailable</option>
+    {{else if available}}
+      <option value="">Select a table</option>
+      {{#each available}}
+        <option value="{{uuid}}">Table {{name}} · {{seats_number}} seats</option>
+      {{/each}}
+    {{else}}
+      <option>Fully booked</option>
+    {{/if}}
+  </select>
+</label>

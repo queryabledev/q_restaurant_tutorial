@@ -1,0 +1,19 @@
+{{#if loading}}
+  <p>Loading guests…</p>
+{{else if error}}
+  <p role="alert">Unable to load guests. Try again.</p>
+{{else if guests}}
+  <table aria-label="Matching guests">
+    <thead><tr><th>Guest</th><th>Phone number</th></tr></thead>
+    <tbody>
+      {{#each guests}}
+        <tr data-index="{{@index}}">
+          <td><button type="button" aria-label="Select {{name}} {{surname}} {{telephone}}">{{surname}} {{name}}</button></td>
+          <td>{{#if telephone}}{{telephone}}{{else}}—{{/if}}</td>
+        </tr>
+      {{/each}}
+    </tbody>
+  </table>
+{{else}}
+  <p>No guests found.</p>
+{{/if}}

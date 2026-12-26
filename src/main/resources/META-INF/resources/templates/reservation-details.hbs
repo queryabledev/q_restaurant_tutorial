@@ -1,0 +1,27 @@
+{{#if loading}}
+  <p>Loading reservation…</p>
+{{else if error}}
+  <p role="alert">Unable to load reservation details.</p>
+{{else}}
+  <p><strong>Table {{name}}</strong> · {{seats_number}} seats</p>
+  <p>{{date}}</p>
+  <h3>Guest</h3>
+  <ul class="guest-list">
+    {{#each guests}}
+      <li><strong>{{name}} {{surname}}</strong><br>{{#if telephone}}{{telephone}}{{else}}No phone number{{/if}}</li>
+    {{/each}}
+  </ul>
+  {{#if booking.active}}
+    <form class="lab">
+      <fieldset class="tools">
+        <label>Reservation date<input type="date" name="day" value="{{booking.date}}" required></label>
+        <button value="save">Save date</button>
+        <button value="cancel" formnovalidate>Cancel reservation</button>
+      </fieldset>
+      <output role="alert"></output>
+    </form>
+  {{else}}
+    <p>Cancelled</p>
+  {{/if}}
+  <footer>Booked on {{created}}</footer>
+{{/if}}
