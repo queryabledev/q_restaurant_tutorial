@@ -4,6 +4,12 @@
 La **Home** contiene calendario e form di prenotazione. **Reservations**, **Guests**, **Statistics** e **Logs** aprono le rispettive pagine. Il pulsante **Q** apre Queryable Inspector da ogni pagina.
 Per una prova usare solo dati fittizi. Il profilo predefinito espone le API senza login.
 
+| Home | Reservations |
+| --- | --- |
+| ![Calendario, form di prenotazione e disponibilità dei cinque tavoli](docs/images/homepage.png) | ![Prenotazioni con filtri per data, tavolo e stato](docs/images/reservations.png) |
+| **Guests** | **Queryable Inspector** |
+| ![Rubrica con ricerca per iniziale, cognome e telefono](docs/images/guests.png) | ![Queryable Inspector con i parametri e la risposta JSON di GET /api/logs](docs/images/inspector.png) |
+
 ## Avvio con JDK 25 e Quarkus 4.0.2.1
 
 ```bash

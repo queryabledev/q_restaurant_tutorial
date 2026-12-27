@@ -100,6 +100,8 @@ Aprire [localhost:8080](http://localhost:8080/) e tenere un secondo terminale pe
 
 In questo modello una creazione ha due confini transazionali applicativi. Creare un ospite, estrarne lo UUID e riutilizzarlo anche se l'inserimento della prenotazione fallisce. La data rappresenta il giorno del ristorante. Non convertirla in UTC.
 
+![Calendario, form di prenotazione e disponibilità dei cinque tavoli](docs/images/homepage.png)
+
 ```bash
 base=http://localhost:8080
 api="$base/api"
@@ -154,6 +156,8 @@ Entrambi i comandi stampano `400` (Bad Request). Il primo richiede `unknown`, un
 ## 5. Comporre i predicati
 
 Il form GUESTS invia le condizioni specifiche in AND e raggruppa le alternative `or.`. Con i dati del laboratorio, la ricerca `ross` trova sia Ada Rossi sia Ross Miller. Limitando il risultato a chi ha un telefono resta Ada. La corrispondenza sul telefono segue la stringa memorizzata, compresi spazi e prefissi.
+
+![Rubrica con ricerca per iniziale, cognome e telefono](docs/images/guests.png)
 
 ```bash
 curl -fsSG "$api/guests" \
@@ -279,6 +283,8 @@ La sequenza attesa è INSERT, UPDATE, DELETE. In **Logs** i checkbox costruiscon
 
 ## 9. Intervalli, report e paginazione
 
+![Prenotazioni con filtri per data, tavolo e stato](docs/images/reservations.png)
+
 ```bash
 curl -siG "$api/reservation_report" \
   --data-urlencode "obj.guest_uuid=$guest" \
@@ -327,6 +333,8 @@ Seguire una richiesta dalla pagina alla risposta in questo ordine.
 
 L'[Inspector](src/main/resources/META-INF/resources/js/services/InspectorService.js) mantiene in memoria le ultime 30 richieste completate, fino a 50.000 caratteri di risposta ciascuna. Non memorizza gli header di autenticazione. URL e corpi possono contenere dati personali. Usare **Clear history** dopo la prova. Ripetere un POST può generare nuovi dati.
 
+
+![Queryable Inspector con i parametri e la risposta JSON di GET /api/logs](docs/images/inspector.png)
 
 ## 12. OpenAPI e profilo autenticato
 

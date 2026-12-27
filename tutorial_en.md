@@ -100,6 +100,8 @@ Open [localhost:8080](http://localhost:8080/) and use a second terminal for the 
 
 This model uses two separate application writes. Create a guest, extract its UUID and reuse it even if the booking fails. The date represents the restaurant's calendar day. Do not convert it to UTC.
 
+![Calendar, booking form and availability for all five tables](docs/images/homepage.png)
+
 ```bash
 base=http://localhost:8080
 api="$base/api"
@@ -154,6 +156,8 @@ Both commands print `400` (Bad Request). The first requests `unknown`, a propert
 ## 5. Composing predicates
 
 The GUESTS form combines specific conditions with AND and groups the `or.` alternatives. With the fixture above, searching for `ross` finds both Ada Rossi and Ross Miller. Requiring a phone number leaves Ada. Phone matching uses the stored string, including spaces and dialing codes.
+
+![Guest directory with initial, surname and phone filters](docs/images/guests.png)
 
 ```bash
 curl -fsSG "$api/guests" \
@@ -279,6 +283,8 @@ Expect INSERT, UPDATE, DELETE. In **Logs** the checkboxes build the same IN filt
 
 ## 9. Ranges, reporting and pagination
 
+![Reservations filtered by date, table and status](docs/images/reservations.png)
+
 ```bash
 curl -siG "$api/reservation_report" \
   --data-urlencode "obj.guest_uuid=$guest" \
@@ -327,6 +333,8 @@ Trace a request from the page to the response in this order.
 
 The [Inspector](src/main/resources/META-INF/resources/js/services/InspectorService.js) retains the last 30 completed requests in memory, up to 50,000 response characters each. It does not collect authentication headers. URLs and payloads may contain personal data. Use **Clear history** after the exercise. Replaying a POST may create new records.
 
+
+![Queryable Inspector showing the parameters and JSON response for GET /api/logs](docs/images/inspector.png)
 
 ## 12. OpenAPI and authenticated profile
 
