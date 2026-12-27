@@ -118,7 +118,13 @@ booking=$(post reservations "$(payload "$day")" | jq -er .uuid)
 curl -fsS "$api/reservations/$booking" | jq
 ```
 
-Atteso: la riga ha `active=true` e `creation_date` valorizzato dal server. Il POST non accetta un array di invitati come sostituto di `guest_uuid`. La pagina usa lo stesso flusso. Il selettore di ospiti salta il primo POST quando l'ospite è già presente.
+Ogni prenotazione fa riferimento a un solo ospite, la persona che prenota il tavolo. Se l’ospite è già registrato, il frontend riutilizza il suo UUID nel campo `guest_uuid`. Se è un nuovo ospite, il frontend lo registra prima con `POST /api/guests` e usa l’UUID restituito per creare la prenotazione.
+
+Alla creazione della prenotazione, il server imposta `active=true` e assegna a `creation_date` la data e l’ora correnti.
+
+### Proiezione dei campi
+
+In Queryable 4.0.8, `fields` seleziona le proprietà da includere in ogni oggetto JSON di una collezione. Il filtro `obj.uuid=$guest` individua Ada Rossi. Con `fields=surname,name` la risposta contiene solo il cognome e il nome.
 
 ```bash
 curl -siG "$api/guests" \
@@ -126,10 +132,22 @@ curl -siG "$api/guests" \
   --data-urlencode 'fields=surname,name' \
   --data-urlencode 'orderBy=surname asc,name asc' \
   --data-urlencode 'pageSize=1'
-curl -s -o /dev/null -w '%{http_code}\n' "$api/guests?fields=name,unknown"
 ```
 
-Il corpo della prima risposta è `[{"surname":"Rossi","name":"Ada"}]` con `listSize: 1`. La seconda richiesta restituisce 400. Provare anche `fields=name,,surname`. In Queryable 4.0.8 `fields` opera sulle collezioni. Non cambia né i filtri né l'ordinamento né la dimensione totale.
+```json
+[{"surname":"Rossi","name":"Ada"}]
+```
+
+L’header `listSize: 1` indica che un solo ospite soddisfa il filtro. `pageSize=1` limita la pagina a un risultato. La proiezione lascia invariati i filtri, l’ordinamento e il totale dei risultati prima della paginazione.
+
+### Validazione dei campi richiesti
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' "$api/guests?fields=name,unknown"
+curl -s -o /dev/null -w '%{http_code}\n' "$api/guests?fields=name,,surname"
+```
+
+Entrambi i comandi stampano `400` (Bad Request). Il primo richiede `unknown`, una proprietà inesistente di `Guest`. Nel secondo, le due virgole consecutive indicano un nome di campo vuoto. In entrambi i casi Queryable rifiuta l’intera richiesta, anche se gli altri campi sono validi.
 
 **Verifica lato ORM.** Avviare una sessione separata con `./mvnw quarkus:dev -Dquarkus.hibernate-orm.log.sql=true`. Confrontare due GET identiche con e senza `fields`. In questa versione `QueryableEngine.list` carica le entità, invoca i callback di lista e infine proietta la risposta. Ridurre il JSON non garantisce di leggere meno colonne SQL. Usare un modello di lettura dedicato per controllare la SELECT. Non usare `fields` per nascondere dati sensibili a un client che può ometterlo.
 
@@ -158,14 +176,39 @@ curl -fsS "$api/guests?in.uuid=$guest,$other&fields=uuid,surname" | jq
 
 Nel browser confrontare **Find existing guest** con la lista GUESTS. Solo il primo chiede `fields=uuid,name,surname,telephone`. La lista principale carica gli oggetti completi. Il servizio omette i parametri vuoti. Saltare questo passaggio è particolarmente insidioso per i filtri NULL.
 
-## 6. Disponibilità come predicato correlato
+## 6. Query personalizzate con la Criteria API
+
+Queryable permette di estendere la query di una risorsa REST e di attivare i filtri personalizzati tramite i parametri della richiesta. Per definire questi filtri si può scegliere tra due approcci.
+
+- **Jakarta Persistence Criteria API**. Si implementa `QueryableFilter<T>` in un bean CDI e si costruiscono i predicati in Java nel metodo `contribute`.
+- **Hibernate Filters**. Si definisce la condizione con `@FilterDef` e `@Filter` e si collegano i parametri REST a quelli del filtro tramite `@QFilter`.
+
+### Attivare la ricerca dei tavoli disponibili
+
+Per questa ricerca usiamo la Criteria API. La stessa rotta `GET /api/restaurant_tables` permette di consultare il catalogo dei tavoli o di cercare quelli disponibili. In `RestaurantTableFilter.contribute` scegliamo di attivare la ricerca solo quando il client invia `mode=check_availability`.
+
+```java
+if (!"check_availability".equals(context.param("mode"))) return;
+```
+
+Confrontiamo due richieste che differiscono solo per la presenza di `mode`.
 
 ```bash
 curl -fsS "$api/restaurant_tables?mode=check_availability&num=2&date=$day" | jq 'map(.name)'
 curl -fsS "$api/restaurant_tables?num=2&date=$day" | jq length
 ```
 
-Con una sola prenotazione sul tavolo 3, la prima risposta contiene i tavoli 4, 1, 5 e 2, in quest'ordine. La seconda contiene cinque righe. È `mode` ad attivare il filtro CDI. `num` è la soglia di capienza richiesta, non il numero del tavolo.
+La prima richiesta cerca tavoli con almeno due posti (`num=2`) disponibili per la data indicata da `date`. Se il tavolo 3 è l’unico prenotato quel giorno, il risultato contiene i tavoli 4, 1, 5 e 2, in quest’ordine.
+
+Nella seconda richiesta `mode` è assente. Il metodo `contribute` termina prima di leggere `num` e `date`. Queryable esegue quindi la query standard e restituisce tutti e cinque i tavoli.
+
+### Convalidare i parametri REST
+
+Quando la ricerca è attiva, `contribute` convalida i parametri prima di costruire i predicati. Entrambi sono obbligatori. `num` deve essere un intero positivo e `date` una data valida in formato ISO (`yyyy-MM-dd`). Se un valore manca o è errato, il filtro solleva `BadRequestException` e il client riceve **HTTP 400 Bad Request**. Si può verificare il comportamento sostituendo nella prima richiesta `num=2` con `num=0` oppure `date=$day` con `date=2030-02-30`.
+
+### Comporre una query complessa
+
+La Criteria API permette di combinare un confronto sulla capienza con una sottoquery correlata. Per ogni tavolo, `NOT EXISTS` verifica che nessuna prenotazione attiva associata al suo UUID coincida con la data richiesta. La query risultante equivale al seguente SQL.
 
 ```sql
 select t.*
@@ -178,10 +221,6 @@ where t.seats_number >= :num
   )
 order by t.seats_number, t.name
 ```
-
-Questo è SQL equivalente. In `RestaurantTableFilter.contribute` costruire i predicati dalla root fornita a ogni invocazione. La query di conteggio e quella dei risultati hanno root diverse. Non memorizzare `Predicate` o `Root` nel bean `@ApplicationScoped`. Queryable 4.0.8 non espone la query esterna nel contesto. La sottoquery costruita da `cb.createQuery().subquery(Integer.class)` con riferimento alla root esterna è verificata con questa versione di Hibernate. Rieseguire i test di proiezione e conteggio prima di cambiare provider.
-
-**Prova negativa.** Usare `num=0` o `date=2030-02-30` con la modalità attiva. Si ottiene 400. Togliendo `mode` il filtro restituisce subito il controllo. L'interfaccia carica i tavoli una volta, poi usa le prenotazioni del giorno per mostrare anche quelli occupati. Un controllo di disponibilità non riserva lo slot.
 
 ## 7. Modifica, cancellazione e contesa
 

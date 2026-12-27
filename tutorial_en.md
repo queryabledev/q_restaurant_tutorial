@@ -118,7 +118,13 @@ booking=$(post reservations "$(payload "$day")" | jq -er .uuid)
 curl -fsS "$api/reservations/$booking" | jq
 ```
 
-Expect `active=true` and a server-assigned `creation_date`. An array of guests cannot replace `guest_uuid` on this POST. The page follows the same sequence. Selecting an existing guest skips the first POST.
+Each reservation references one guest, the person who books the table. If the guest is already registered, the frontend reuses their UUID in the `guest_uuid` field. For a new guest, the frontend first calls `POST /api/guests` and uses the returned UUID to create the reservation.
+
+When the server creates the reservation, it sets `active=true` and records the current timestamp in `creation_date`.
+
+### Field projection
+
+In Queryable 4.0.8, `fields` selects which properties to include in each JSON object in a collection. The filter `obj.uuid=$guest` identifies Ada Rossi. With `fields=surname,name`, the response contains only her surname and first name.
 
 ```bash
 curl -siG "$api/guests" \
@@ -126,10 +132,22 @@ curl -siG "$api/guests" \
   --data-urlencode 'fields=surname,name' \
   --data-urlencode 'orderBy=surname asc,name asc' \
   --data-urlencode 'pageSize=1'
-curl -s -o /dev/null -w '%{http_code}\n' "$api/guests?fields=name,unknown"
 ```
 
-The first response body is `[{"surname":"Rossi","name":"Ada"}]` with `listSize: 1`. The second request returns 400. Try `fields=name,,surname` too. In Queryable 4.0.8 `fields` applies to collections. It preserves predicates, ordering and total size.
+```json
+[{"surname":"Rossi","name":"Ada"}]
+```
+
+The `listSize: 1` header means that one guest matches the filter. `pageSize=1` limits the page to one result. Projection preserves the filters, sort order and total number of matches before pagination.
+
+### Validating requested fields
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' "$api/guests?fields=name,unknown"
+curl -s -o /dev/null -w '%{http_code}\n' "$api/guests?fields=name,,surname"
+```
+
+Both commands print `400` (Bad Request). The first requests `unknown`, a property that does not exist on `Guest`. In the second, two consecutive commas indicate an empty field name. In both cases Queryable rejects the entire request, even though the other fields are valid.
 
 **ORM check.** Start a separate session with `./mvnw quarkus:dev -Dquarkus.hibernate-orm.log.sql=true`. Compare identical GETs with and without `fields`. In this version `QueryableEngine.list` loads entities, invokes list callbacks and then projects the response. A smaller JSON payload does not guarantee fewer SQL columns. Use a dedicated read model to control the SELECT. A client can omit `fields`, so it cannot protect sensitive data.
 
@@ -158,14 +176,39 @@ curl -fsS "$api/guests?in.uuid=$guest,$other&fields=uuid,surname" | jq
 
 In the browser, compare **Find existing guest** with the GUESTS directory. Only the picker requests `fields=uuid,name,surname,telephone`. The directory loads complete records. The service omits empty parameters. This matters particularly for presence-based NULL filters.
 
-## 6. Availability as a correlated predicate
+## 6. Custom queries with the Criteria API
+
+Queryable lets you extend the query behind a REST resource and activate custom filters through request parameters. There are two ways to define these filters.
+
+- **Jakarta Persistence Criteria API**. Implement `QueryableFilter<T>` in a CDI bean and build predicates in Java in the `contribute` method.
+- **Hibernate Filters**. Define the condition with `@FilterDef` and `@Filter`, then map REST parameters to filter parameters with `@QFilter`.
+
+### Activating the availability search
+
+We use the Criteria API for this search. The same `GET /api/restaurant_tables` endpoint serves both the table catalog and the availability search. In `RestaurantTableFilter.contribute`, we activate the search only when the client sends `mode=check_availability`.
+
+```java
+if (!"check_availability".equals(context.param("mode"))) return;
+```
+
+Compare two requests that differ only in the presence of `mode`.
 
 ```bash
 curl -fsS "$api/restaurant_tables?mode=check_availability&num=2&date=$day" | jq 'map(.name)'
 curl -fsS "$api/restaurant_tables?num=2&date=$day" | jq length
 ```
 
-With only table 3 booked, the first result contains tables 4, 1, 5 and 2, in that order. The second contains five rows. The CDI filter is activated by `mode`. The `num` parameter is the minimum capacity, not a table number.
+The first request searches for tables with at least two seats (`num=2`) available on the requested date (`date`). If table 3 is the only one booked that day, the result contains tables 4, 1, 5 and 2, in that order.
+
+The second request omits `mode`. The `contribute` method returns before reading `num` and `date`. Queryable runs the standard query and returns all five tables.
+
+### Validating REST parameters
+
+When the search is active, `contribute` validates the parameters before building the predicates. Both are required. `num` must be a positive integer and `date` must be a valid ISO date (`yyyy-MM-dd`). If either value is missing or invalid, the filter throws `BadRequestException` and the client receives **HTTP 400 Bad Request**. To verify this, replace `num=2` with `num=0` or `date=$day` with `date=2030-02-30` in the first request.
+
+### Composing a complex query
+
+The Criteria API lets us combine a capacity check with a correlated subquery. For each table, `NOT EXISTS` checks that no active reservation matches both the table UUID and the requested date. The resulting query is equivalent to the following SQL.
 
 ```sql
 select t.*
@@ -178,10 +221,6 @@ where t.seats_number >= :num
   )
 order by t.seats_number, t.name
 ```
-
-This is equivalent SQL. Build predicates inside `RestaurantTableFilter.contribute` from the root supplied on each call. The count and result queries have separate roots. Never cache a `Predicate` or `Root` in the `@ApplicationScoped` bean. Queryable 4.0.8 does not expose its outer query through the context. The subquery created via `cb.createQuery().subquery(Integer.class)` and referencing the outer root is tested with this Hibernate version. Re-run projection and count tests before switching providers.
-
-**Negative test.** Use `num=0` or `date=2030-02-30` in availability mode to get 400. Without `mode` the filter returns immediately. The UI loads the table directory once and overlays daily reservations so occupied tables remain visible. A successful availability check does not hold a slot.
 
 ## 7. Updates, cancellation and contention
 
