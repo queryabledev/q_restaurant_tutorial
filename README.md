@@ -1,29 +1,31 @@
 # q_restaurant_tutorial
-[Laboratorio Java in italiano](tutorial_it.md) · [Java lab in English](tutorial_en.md)
 
-La **Home** contiene calendario e form di prenotazione. **Reservations**, **Guests**, **Statistics** e **Logs** aprono le rispettive pagine. Il pulsante **Q** apre Queryable Inspector da ogni pagina.
-Per una prova usare solo dati fittizi. Il profilo predefinito espone le API senza login.
+[Java lab in Italian](tutorial_it.md) · [Java lab in English](tutorial_en.md)
+
+Use the calendar and booking form on **Home** to reserve a table. Open **Reservations**, **Guests**, **Statistics**, or **Logs** to explore the corresponding records. Select **Q** on any page to open Queryable Inspector.
+
+Use only sample data. The default profile allows unauthenticated access to the API.
 
 | Home | Reservations |
 | --- | --- |
-| ![Calendario, form di prenotazione e disponibilità dei cinque tavoli](docs/images/homepage.png) | ![Prenotazioni con filtri per data, tavolo e stato](docs/images/reservations.png) |
+| ![Calendar, booking form, and availability for all five tables](docs/images/homepage.png) | ![Reservations with filters for date, table, and status](docs/images/reservations.png) |
 | **Guests** | **Queryable Inspector** |
-| ![Rubrica con ricerca per iniziale, cognome e telefono](docs/images/guests.png) | ![Queryable Inspector con i parametri e la risposta JSON di GET /api/logs](docs/images/inspector.png) |
+| ![Guest directory with filters for initial, surname, and phone number](docs/images/guests.png) | ![Queryable Inspector showing the request parameters and JSON response for GET /api/logs](docs/images/inspector.png) |
 
-## Avvio con JDK 25 e Quarkus 4.0.2.1
+## Getting started with JDK 25 and Quarkus 4.0.2.1
 
 ```bash
 mvn test
 mvn quarkus:dev
 ```
 
-[Swagger UI](http://localhost:8080/q/swagger-ui/) permette di provare le API descritte dal [documento OpenAPI](http://localhost:8080/q/openapi) sia in sviluppo sia con il JAR.
+Use [Swagger UI](http://localhost:8080/q/swagger-ui/) to try the endpoints described in the [OpenAPI document](http://localhost:8080/q/openapi). Swagger UI is available both in development mode and when running the packaged JAR.
 
-H2 ricrea lo schema a ogni avvio. I tavoli da 1 a 5 hanno rispettivamente 4, 6, 2, 2 e 4 posti.
+H2 recreates the schema on every startup. Tables 1 through 5 seat 4, 6, 2, 2, and 4 guests, respectively.
 
-## Disponibilità e prenotazione
+## Checking availability and booking a table
 
-La ricerca restituisce i tavoli liberi per l'intera giornata con almeno `num` posti, ordinati per capienza e nome.
+The search returns tables with at least `num` seats that are available for the entire day, sorted by capacity and then by name.
 
 ```bash
 curl 'http://localhost:8080/api/restaurant_tables?mode=check_availability&num=2&date=2030-05-10'
@@ -38,35 +40,34 @@ curl -i http://localhost:8080/api/reservations -H 'Content-Type: application/jso
 }"
 ```
 
-L'esempio usa `jq` per estrarre l'UUID. Per un ospite esistente usare direttamente il suo UUID e inviare solo la seconda richiesta.
-I due POST sono indipendenti. Se la prenotazione fallisce, l'ospite rimane disponibile per un nuovo tentativo.
+This example uses `jq` to extract the guest’s UUID. For an existing guest, set `guest_uuid` to their UUID and send only the reservation POST.
 
-[Guida Quarkus al packaging e alla compilazione nativa](QUARKUS.md)
+The two POST requests run in separate transactions. If the reservation fails, you can reuse the guest’s UUID when you retry.
+
+[Quarkus guide to packaging and native compilation](QUARKUS.md)
 
 ## Queryable 4.0.8
 
-Il progetto segue la [guida Quarkus Queryable](https://queryable.dev/quarkus-extension.html).
-Tutte le entità estendono `PanacheEntityBase` e dichiarano `@QRs` con il percorso `/api/{table_name}`.
-Il parametro `mode=check_availability` attiva il filtro di disponibilità su `GET /api/restaurant_tables`.
-[`RestaurantTableFilter`](src/main/java/dev/queryable/qrest/service/filters/RestaurantTableFilter.java)
-usa la [Criteria API con Queryable](https://docs.quarkiverse.io/quarkus-queryable/dev/custom-filters.html).
-Il filtro richiede almeno `num` posti ed esclude con `NOT EXISTS` i tavoli già prenotati per `date`.
-`@QOrderBy` imposta l'ordinamento.
+This project follows the [Quarkus Queryable guide](https://queryable.dev/quarkus-extension.html).
+All entities extend `PanacheEntityBase` and use `@QRs` to expose a resource at `/api/{table_name}`.
 
-| Richiesta GET | Risultato |
+On `GET /api/restaurant_tables`, the `mode=check_availability` parameter activates the availability filter.
+[`RestaurantTableFilter`](src/main/java/dev/queryable/qrest/service/filters/RestaurantTableFilter.java) uses the [Criteria API with Queryable](https://docs.quarkiverse.io/quarkus-queryable/dev/custom-filters.html) to select tables with at least `num` seats. A `NOT EXISTS` subquery excludes tables already booked for `date`. The `@QOrderBy` annotation sets the default sort order.
+
+| GET request | Result |
 | --- | --- |
-| `/api/restaurant_tables?mode=check_availability&num=2&date=2030-05-10&fields=name,seats_number` | Nome e capienza dei tavoli disponibili |
-| `/api/reservations?gte.date=2030-05-10` | Prenotazioni dalla data indicata |
-| `/api/guests?like.surname=oss&gte.age=18` | Ospiti maggiorenni con cognome contenente oss |
-| `/api/logs?obj.table_name=reservations` | Log delle prenotazioni |
+| `/api/restaurant_tables?mode=check_availability&num=2&date=2030-05-10&fields=name,seats_number` | Name and capacity of each available table |
+| `/api/reservations?gte.date=2030-05-10` | Reservations on or after the specified date |
+| `/api/guests?like.surname=oss&gte.age=18` | Guests aged 18 or older whose surname contains `oss` |
+| `/api/logs?obj.table_name=reservations` | Reservation log entries |
 
-Per il totale filtrato usare l'header `listSize` della collezione. Il percorso generato `/count` conta tutte le righe.
+Read the `listSize` response header to get the total number of records matching the collection filters. The generated `/count` endpoint counts all rows.
 
-Queryable genera i POST di `Guest` e `Reservation`. I listener `@PrePersist` validano i dati.
-La prenotazione richiede un solo `guest_uuid`, un tavolo esistente e la data. Il vincolo univoco
-sul tavolo e sulla data impedisce due prenotazioni simultanee. Per lo storico usare
-`GET /api/reservations?obj.guest_uuid=<uuid>`.
-I listener `@PostPersist` registrano gli inserimenti in `logs` in transazioni separate.
-La modifica della data usa PUT. DELETE annulla la prenotazione tramite `@SQLDelete` e libera il tavolo.
-Le viste `/api/reservation_report`, `/api/restaurant_statistics` e `/api/guest_statistics` sono di sola lettura.
-Per compilare ed eseguire il profilo autenticato consultare il tutorial.
+Queryable generates POST endpoints for `Guest` and `Reservation`. The `@PrePersist` listeners validate incoming data.
+Each reservation requires a single `guest_uuid`, an existing table, and a date. A unique constraint prevents concurrent requests from booking the same table twice for the same day. To retrieve a guest’s reservation history, use `GET /api/reservations?obj.guest_uuid=<uuid>`.
+
+The `@PostPersist` listeners record inserts in `logs` in separate transactions.
+Use PUT to change the reservation date. DELETE cancels the reservation through `@SQLDelete` and frees the table.
+
+The `/api/reservation_report`, `/api/restaurant_statistics`, and `/api/guest_statistics` endpoints are read-only.
+See the [English tutorial](tutorial_en.md) for instructions on building and running the application with the authenticated profile.
