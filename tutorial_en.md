@@ -1,6 +1,8 @@
 # Q Restaurant · a Queryable lab for Java developers
 
-[Edizione italiana](tutorial_it.md) · [Quick start](README.md) · [Queryable 4.0.8 guide](https://queryable.dev/docs/quarkus-queryable.html#collection-projections)
+[Quick start](README.md) · [Queryable 4.0.8 guide](https://queryable.dev/docs/quarkus-queryable.html#collection-projections)
+
+**What is Queryable?** Queryable is a Quarkus extension that generates REST endpoints from annotated JPA entities. You choose which fields clients can filter on. For example, in [Reservation](src/main/java/dev/queryable/qrest/model/Reservation.java), `@QRs("/api/reservations")` sets the resource path and `@Q` on `active` lets clients request active bookings with `GET /api/reservations?obj.active=true`.
 
 **Goal.** Build a booking service from scratch in which two concurrent requests cannot claim the same table on the same day. After a cancellation we must be able to sell the slot again, preserve history and keep aggregates accurate. This gives us a practical way to locate the boundary between generated REST operations and domain responsibilities.
 
