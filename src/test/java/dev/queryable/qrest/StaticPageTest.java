@@ -5,9 +5,17 @@ import org.junit.jupiter.api.Test;
 
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.equalTo;
 
 @QuarkusTest
 class StaticPageTest {
+    @Test
+    void servesRuntimeFrontendConfig() {
+        given().get("/frontend-config").then().statusCode(200).contentType("application/json")
+                .header("Cache-Control", "no-store")
+                .body("apiHost", equalTo(""));
+    }
+
     @Test
     void listsAllTablesWithoutDate() {
         given().queryParam("orderBy", "name asc").get("/api/restaurant_tables").then().statusCode(200)

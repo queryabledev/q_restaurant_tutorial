@@ -23,6 +23,32 @@ Use [Swagger UI](http://localhost:8080/q/swagger-ui/) to try the endpoints descr
 
 H2 recreates the schema on every startup. Tables 1 through 5 seat 4, 6, 2, 2, and 4 guests, respectively.
 
+## Docker image and runtime configuration
+
+The [Docker workflow](.github/workflows/docker.yml) tests and packages the application on pushes to `main` and on manual runs from `main`. It publishes to `ghcr.io/queryabledev/q_restaurant_tutorial` with a `1.0.N` tag, where `N` is the GitHub Actions run number. Reruns reuse the numbered tag. The workflow updates `latest` when the commit being published is still the tip of `main`.
+
+```bash
+docker run --rm -p 8080:8080 ghcr.io/queryabledev/q_restaurant_tutorial:latest
+```
+
+By default, the browser sends API requests to the same origin that serves the page. To use a different API host, set `RESTAURANT_API_HOST` when starting the container:
+
+```bash
+docker run --rm -p 8080:8080 \
+  -e RESTAURANT_API_HOST=https://api.example.com \
+  ghcr.io/queryabledev/q_restaurant_tutorial:latest
+```
+
+Alternatively, edit a copy of [frontend-config.json](frontend-config.json), set `"apiHost": "https://api.example.com"`, and mount it over the image's default file:
+
+```bash
+docker run --rm -p 8080:8080 \
+  --mount "type=bind,source=$PWD/frontend-config.json,target=/deployments/frontend-config.json,readonly" \
+  ghcr.io/queryabledev/q_restaurant_tutorial:latest
+```
+
+Quarkus serves the effective value at `/frontend-config`. A nonempty `RESTAURANT_API_HOST` takes precedence over the JSON file. With an empty or missing file value, the browser uses the page's origin. Quarkus reads the mounted file on each request, so changes to the file are picked up when the browser reloads the page. Use a URL reachable from the browser, without the trailing `/api` path. A host with an optional port inherits the page's protocol. For a different origin, the API server must allow the page's origin via CORS.
+
 ## Checking availability and booking a table
 
 The search returns tables with at least `num` seats that are available for the entire day, sorted by capacity and then by name.

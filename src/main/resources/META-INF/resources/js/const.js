@@ -14,5 +14,10 @@ export function createRoutes(host = window.location.host) {
   };
 }
 
-export const routes = createRoutes();
+const configResponse = await fetch(new URL('../frontend-config', import.meta.url));
+if (!configResponse.ok) {
+  throw new Error(`Could not load frontend configuration (HTTP ${configResponse.status})`);
+}
+const { apiHost } = await configResponse.json();
+export const routes = createRoutes(apiHost || undefined);
 export const templateUrl = name => new URL(`../templates/${name}.hbs`, import.meta.url);
